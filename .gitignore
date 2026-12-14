@@ -1,0 +1,4 @@
+# Bundler's installed and downloaded gems, its settings, and the gems the build writes.
+vendor/
+.bundle/
+*.gem

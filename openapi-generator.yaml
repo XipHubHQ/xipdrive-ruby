@@ -1,0 +1,27 @@
+# openapi-generator 7.17.0's settings for the SDK, which scripts/generate.sh passes it with the
+# document scripts/sdk-document.jq writes. The client is Faraday's. What RubyGems publishes, the
+# gem's authors, its license, its links and what it requires, is xipdrive-sdk.gemspec's alone: the
+# generator writes those only into files the repository doesn't keep.
+library: faraday
+# The gem's name, which is its entry's, lib/xipdrive-sdk.rb, and its folder's under lib/.
+gemName: xipdrive-sdk
+# The module that holds the SDK.
+moduleName: XipDriveSdk
+# gemVersion and httpUserAgent name each release.
+gemVersion: 0.1.0
+httpUserAgent: xipdrive-ruby/0.1.0
+hideGenerationTimestamp: true
+globalProperties:
+  apiTests: 'false'
+  modelTests: 'false'
+  apiDocs: 'false'
+  modelDocs: 'false'
+# Each shape written inside another keeps a type of its own, named for where it is.
+inlineSchemaOptions:
+  SKIP_SCHEMA_REUSE: 'true'
+# The API's refusal is ErrorBody: ApiError is what a call raises.
+modelNameMappings:
+  Error: ErrorBody
+inlineSchemaNameMappings:
+  Error_error: ErrorBodyError
+  Error_error_details_inner: ErrorBodyErrorDetail
