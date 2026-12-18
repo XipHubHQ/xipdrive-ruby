@@ -1,0 +1,140 @@
+# The SDK's upload to rubygems.org. A release of this repository, once published, starts it, and
+# nothing else does. The check job checks out the release's tag, holds the tag to the gem's version
+# and the tag's commit to main's history, and runs scripts/gates.sh and the specs as ci.yml does, on
+# each Ruby the gem takes, reading no secret. The build job builds the gem once, from the same commit,
+# and records its sha256. The publish job, in the rubygems environment, which checks out nothing and
+# runs no code of this repository, holds the file to that sha256, asks rubygems.org by the run's
+# OIDC token for an API key that lasts 15 minutes, and pushes the file with it. Only that job may ask
+# for the token. No key is kept anywhere: the environment holds the account that owns the gem,
+# RUBYGEMS_OWNER, which no first release can do without and no later one needs. Each action is
+# pinned by its commit, its version beside it.
+name: publish
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        ruby: ['3.3', '4.0']
+    env:
+      BUNDLE_FROZEN: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the tag, and that its commit is on main
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(sed -n "s/^ *VERSION = '\(.*\)'$/\1/p" lib/xipdrive-sdk/version.rb)
+          if [ -z "$version" ] || [ "$TAG" != "v$version" ]; then
+            echo "The release's tag, $TAG, isn't v and the gem's version, $version." >&2
+            exit 1
+          fi
+          if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+            echo "The checkout isn't the release's commit, $GITHUB_SHA." >&2
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "The release's commit, $GITHUB_SHA, isn't on main." >&2
+            exit 1
+          fi
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: false
+      - name: Install the gems
+        run: bundle install
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Get the generator
+        run: |
+          sh scripts/install-generator.sh "$RUNNER_TEMP/generator"
+          echo "OPENAPI_GENERATOR_JAR=$RUNNER_TEMP/generator/openapi-generator-cli-7.17.0.jar" >> "$GITHUB_ENV"
+      - name: Run the gate
+        run: sh scripts/gates.sh
+      - name: Run the specs
+        run: sh scripts/test.sh
+
+  build:
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      file: ${{ steps.package.outputs.file }}
+      sha256: ${{ steps.package.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '3.3'
+          bundler-cache: false
+      - name: Build the gem and record its sha256
+        id: package
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+            echo "The checkout isn't the release's commit, $GITHUB_SHA." >&2
+            exit 1
+          fi
+          file="xipdrive-sdk-${TAG#v}.gem"
+          gem build --strict --output "$file" xipdrive-sdk.gemspec
+          sha256=$(sha256sum "$file" | cut -d ' ' -f 1)
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+          echo "$sha256  $file" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: ${{ steps.package.outputs.file }}
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: rubygems
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: package
+      - name: Check that the file is the one the build made
+        env:
+          FILE: ${{ needs.build.outputs.file }}
+          SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          if [ "$(find package -type f | wc -l)" != 1 ]; then
+            echo "The download isn't the one file." >&2
+            exit 1
+          fi
+          echo "$SHA256  package/$FILE" | sha256sum --check --strict
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '3.3'
+          bundler-cache: false
+      - name: Ask rubygems.org for an API key
+        uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
+        with:
+          owner: ${{ vars.RUBYGEMS_OWNER }}
+      - name: Push the gem
+        env:
+          FILE: ${{ needs.build.outputs.file }}
+        run: gem push "package/$FILE"
