@@ -46,6 +46,38 @@ class ClientTest < Minitest::Test
     end
   end
 
+  def test_an_item_at_the_top_of_its_space_is_read
+    stand_in = StandIn.answering(200, Answers.item('parent_id' => nil))
+
+    assert_nil stand_in.client.get_item(ID).parent_id
+  end
+
+  def test_a_last_import_of_a_file_the_key_may_not_download_is_read
+    set = {
+      'id' => ID, 'name' => 'Rows', 'key_keyword_id' => ID, 'keyword_ids' => [ID], 'row_count' => 1,
+      'last_import' => { 'at' => Answers::AT, 'item_id' => nil, 'row_count' => 1 }, 'importing' => false
+    }
+    stand_in = StandIn.answering(200, { 'data' => [set], 'has_more' => false,
+                                        'next_cursor' => nil, 'previous_cursor' => nil })
+
+    last = stand_in.client.list_autofill_sets.data.first.last_import
+
+    assert_equal 1, last.row_count
+    assert_nil last.item_id
+  end
+
+  def test_a_header_value_a_request_cannot_carry_is_refused_with_nothing_sent
+    ["qz9k\r\nmore", "qz9k\n", "qz9k\u00e4"].each do |key|
+      stand_in = StandIn.answering(201, '{}')
+
+      error = assert_raises(ArgumentError, key.inspect) { stand_in.client.create_upload(key, {}) }
+
+      assert_includes error.message, 'Idempotency-Key'
+      refute_includes shown(error), 'qz9k'
+      assert_empty stand_in.requests, key.inspect
+    end
+  end
+
   def test_a_base_url_that_is_not_https_is_refused
     [
       'http://api.xipdrive.com', 'ftp://api.xipdrive.com', 'http://localhost.example.com',

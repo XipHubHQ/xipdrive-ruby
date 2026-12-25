@@ -104,6 +104,18 @@ module XipDriveSdk
       @sign = sign
     end
 
+    # Refuses, before anything is sent, a header value that is not printable ASCII: the Faraday
+    # adapter that writes it is yours to choose, and one that checks nothing sends a line break as it
+    # stands, which starts a second request, your API key with it. The error never quotes the value.
+    def call_api(http_method, path, opts = {})
+      default_headers.merge(opts[:header_params] || {}).each do |name, value|
+        next if value.to_s.b.match?(/\A[ -~]*\z/n)
+
+        raise ArgumentError, "xipdrive: the #{name} header holds a line break or a non-ASCII character"
+      end
+      super
+    end
+
     def build_connection
       connection = super
       # Last, so that nothing before it, a logger of yours among them, sees the key.

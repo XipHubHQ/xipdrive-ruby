@@ -25,6 +25,12 @@ changed=$(git status --porcelain --untracked-files=all -- lib/xipdrive-sdk/api_v
 if [ -n "$changed" ]; then
   echo "The SDK differs from what openapi.json generates: run scripts/generate.sh and commit it." >&2
   echo "$changed" >&2
+  # The difference itself, a new file's too, so that a run's log shows what the generator wrote.
+  printf '%s\n' "$changed" | sed -n 's/^?? //p' | while IFS= read -r file; do
+    git add -N -- "$file"
+  done
+  # shellcheck disable=SC2086
+  git --no-pager diff -- lib/xipdrive-sdk/api_version.rb .openapi-generator $generated >&2
   exit 1
 fi
 

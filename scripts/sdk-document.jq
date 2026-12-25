@@ -125,6 +125,20 @@ def reachable($document):
 | .components.schemas.SetType.properties.doc_type_id = {type: "string", description: $set.description, "x-nullable": true}
 | del(.components.schemas.SetType.required)
 
+# The generator loses the null of a reference that may be null, and the SDK then refuses an answer
+# that holds it. Each such member left, all of them an answer's, is written as its text or null: an
+# item's parent_id, null at the top of its space, and a last import's item_id, null where the key may
+# not download its file. A member this step doesn't know stops here.
+| [.components.schemas | paths(type == "object" and (.anyOf? | type) == "array" and (.anyOf | any(has("$ref"))))] as $references
+| if ($references | sort) != [
+      ["AutofillSets", "properties", "data", "items", "properties", "last_import", "anyOf", 0, "properties", "item_id"],
+      ["Item", "properties", "parent_id"]
+    ]
+    or ([.components.schemas | getpath($references[]) | .anyOf] | unique) != [[{"$ref": "#/components/schemas/Id"}, {"type": "null"}]]
+  then error("openapi.json's answers hold a reference that may be null other than an item's parent_id and a last import's item_id: see how the SDK should read it before generating it")
+  else . end
+| reduce $references[] as $path (.; .components.schemas |= setpath($path + ["anyOf", 0]; {type: "string"}))
+
 # An event is one of the bodies the webhooks carry, and a list may hold a type the SDK was made
 # before, as the document's Additions rule allows: Event becomes what every event holds, its data
 # as it came, so that no list is refused.

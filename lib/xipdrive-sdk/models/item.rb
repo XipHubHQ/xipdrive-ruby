@@ -80,6 +80,7 @@ module XipDriveSdk
     # List of attributes with nullable: true
     def self.openapi_nullable
       Set.new([
+        :'parent_id',
         :'size_bytes',
         :'media_type',
         :'doc_type',
@@ -181,10 +182,6 @@ module XipDriveSdk
         invalid_properties.push('invalid value for "space_id", space_id cannot be nil.')
       end
 
-      if @parent_id.nil?
-        invalid_properties.push('invalid value for "parent_id", parent_id cannot be nil.')
-      end
-
       if @name.nil?
         invalid_properties.push('invalid value for "name", name cannot be nil.')
       end
@@ -203,7 +200,6 @@ module XipDriveSdk
       return false if @id.nil?
       return false if @type.nil?
       return false if @space_id.nil?
-      return false if @parent_id.nil?
       return false if @name.nil?
       return false if @created_at.nil?
       true
@@ -237,16 +233,6 @@ module XipDriveSdk
       end
 
       @space_id = space_id
-    end
-
-    # Custom attribute writer method with validation
-    # @param [Object] parent_id Value to be assigned
-    def parent_id=(parent_id)
-      if parent_id.nil?
-        fail ArgumentError, 'parent_id cannot be nil'
-      end
-
-      @parent_id = parent_id
     end
 
     # Custom attribute writer method with validation
