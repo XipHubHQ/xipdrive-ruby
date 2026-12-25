@@ -53,7 +53,7 @@ module XipDriveSdk
     # List of attributes with nullable: true
     def self.openapi_nullable
       Set.new([
-        :'item_id'
+        :'item_id',
       ])
     end
 
