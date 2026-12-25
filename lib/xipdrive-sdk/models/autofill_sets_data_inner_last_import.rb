@@ -17,6 +17,7 @@ module XipDriveSdk
   class AutofillSetsDataInnerLastImport < ApiModelBase
     attr_accessor :at
 
+    # The file the rows came from; null where the key may not download it.
     attr_accessor :item_id
 
     attr_accessor :row_count
@@ -52,6 +53,7 @@ module XipDriveSdk
     # List of attributes with nullable: true
     def self.openapi_nullable
       Set.new([
+        :'item_id',
       ])
     end
 
@@ -99,10 +101,6 @@ module XipDriveSdk
         invalid_properties.push('invalid value for "at", at cannot be nil.')
       end
 
-      if @item_id.nil?
-        invalid_properties.push('invalid value for "item_id", item_id cannot be nil.')
-      end
-
       if @row_count.nil?
         invalid_properties.push('invalid value for "row_count", row_count cannot be nil.')
       end
@@ -115,7 +113,6 @@ module XipDriveSdk
     def valid?
       warn '[DEPRECATED] the `valid?` method is obsolete'
       return false if @at.nil?
-      return false if @item_id.nil?
       return false if @row_count.nil?
       true
     end
@@ -128,16 +125,6 @@ module XipDriveSdk
       end
 
       @at = at
-    end
-
-    # Custom attribute writer method with validation
-    # @param [Object] item_id Value to be assigned
-    def item_id=(item_id)
-      if item_id.nil?
-        fail ArgumentError, 'item_id cannot be nil'
-      end
-
-      @item_id = item_id
     end
 
     # Custom attribute writer method with validation
